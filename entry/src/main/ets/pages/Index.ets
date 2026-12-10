@@ -422,7 +422,7 @@ struct Index {
                 this.onTempStep(index, delta);
               }
             })
-          }, (item: Device) => `${item.id}-${item.isOn}-${item.brightness}-${item.temperature}`)
+          }, (item: Device) => item.id)
 
           this.logCard()
         }
