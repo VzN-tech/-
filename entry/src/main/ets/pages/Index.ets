@@ -408,7 +408,7 @@ struct Index {
               typeLabel: item.typeLabel(),
               isOn: item.isOn,
               online: item.online,
-              brightness: item.brightness,
+              lampLevel: item.brightness,
               temperature: item.temperature,
               supportsBrightness: item.supportsBrightness(),
               supportsTemperature: item.supportsTemperature(),

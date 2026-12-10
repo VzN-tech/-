@@ -12,7 +12,7 @@ export struct DeviceCard {
   @Prop typeLabel: string = '';
   @Prop isOn: boolean = false;
   @Prop online: boolean = true;
-  @Prop brightness: number = 80;
+  @Prop lampLevel: number = 80;
   @Prop temperature: number = 26;
   @Prop supportsBrightness: boolean = false;
   @Prop supportsTemperature: boolean = false;
@@ -72,13 +72,13 @@ export struct DeviceCard {
             .fontSize(StyleConstants.FONT_S)
             .fontColor(StyleConstants.TEXT_SECONDARY)
             .width(40)
-          Slider({ value: this.brightness, min: 0, max: 100, step: 5 })
+          Slider({ value: this.lampLevel, min: 0, max: 100, step: 5 })
             .layoutWeight(1)
             .selectedColor(StyleConstants.ACCENT)
             .onChange((v: number) => {
               this.onBrightness(v);
             })
-          Text(`${this.brightness}%`)
+          Text(`${this.lampLevel}%`)
             .fontSize(StyleConstants.FONT_S)
             .fontColor(StyleConstants.TEXT_PRIMARY)
             .width(48)
