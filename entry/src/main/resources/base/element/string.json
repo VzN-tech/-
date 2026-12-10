@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "智能宿舍控制与规则编排"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "智宿主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "智宿"
+    }
+  ]
+}
