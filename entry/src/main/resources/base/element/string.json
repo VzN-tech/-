@@ -11,6 +11,10 @@
     {
       "name": "EntryAbility_label",
       "value": "智宿"
+    },
+    {
+      "name": "mic_reason",
+      "value": "用于「洛茜」语音助手听取语音指令"
     }
   ]
 }

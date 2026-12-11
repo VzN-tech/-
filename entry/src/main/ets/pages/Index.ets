@@ -6,6 +6,7 @@ import { EnvSnapshot, Rule } from '../model/Rule';
 import { DeviceCard } from '../view/DeviceCard';
 import { DeviceStore } from '../viewmodel/DeviceStore';
 import { RoomSync, SyncResult } from '../viewmodel/RoomSync';
+import { VoiceRecognizer } from '../viewmodel/VoiceRecognizer';
 import { EngineResult, RuleEngine } from '../viewmodel/RuleEngine';
 import { Intent, IntentKind, VoiceParser, VoiceReply, VoiceState } from '../viewmodel/VoiceParser';
 
@@ -31,9 +32,11 @@ struct Index {
 
   @State roomUrl: string = CommonConstants.ROOM_URL;
   @State syncTip: string = '未同步';
+  @State asrRecording: boolean = false;
 
   private parser: VoiceParser = new VoiceParser();
   private heartbeat: number = -1;
+  private recognizer: VoiceRecognizer | null = null;
 
   aboutToAppear(): void {
     this.rules = Rule.seed();
@@ -88,6 +91,53 @@ struct Index {
       this.syncTip = '请先填写房间地址';
     } else {
       this.syncTip = '同步失败，检查地址或网络';
+    }
+  }
+  /** 语音识别结果走与文字输入完全相同的处理链路 */
+  onVoiceText(text: string): void {
+    if (text.length === 0) {
+      return;
+    }
+    this.utterance = text;
+    this.onHear();
+  }
+
+  /** 点一次开始录音，再点一次结束并等结果 */
+  async toggleMic(): Promise<void> {
+    const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
+    if (this.recognizer === null) {
+      const granted: boolean = await VoiceRecognizer.requestMic(ctx);
+      if (!granted) {
+        this.butlerReply = '没有麦克风权限，请用文字输入。';
+        return;
+      }
+      const r: VoiceRecognizer = new VoiceRecognizer(
+        (t: string, fin: boolean) => {
+          this.utterance = t;
+          if (fin) {
+            this.onVoiceText(t);
+          }
+        },
+        (msg: string) => {
+          this.butlerReply = '识别失败：' + msg;
+          this.asrRecording = false;
+        }
+      );
+      const ok: boolean = await r.init();
+      if (!ok) {
+        this.butlerReply = '此设备没有语音引擎，请用文字输入。';
+        return;
+      }
+      this.recognizer = r;
+    }
+    if (this.asrRecording) {
+      this.recognizer.stop();
+      this.asrRecording = false;
+      this.butlerReply = '正在识别…';
+    } else {
+      const started: boolean = this.recognizer.start();
+      this.asrRecording = started;
+      this.butlerReply = started ? '正在听，说完再点一次。' : '启动录音失败';
     }
   }
   /** 洛茜听到一句话：先过唤醒逻辑，命中指令再执行 */
@@ -240,6 +290,16 @@ struct Index {
           })
           .onSubmit(() => {
             this.onHear();
+          })
+        Button(this.asrRecording ? '停' : '语')
+          .height(40)
+          .width(52)
+          .fontSize(StyleConstants.FONT_S)
+          .backgroundColor(this.asrRecording ? StyleConstants.DANGER : StyleConstants.ACCENT_SOFT)
+          .fontColor(this.asrRecording ? StyleConstants.TEXT_INVERSE : StyleConstants.ACCENT)
+          .margin({ left: 8 })
+          .onClick(() => {
+            this.toggleMic();
           })
         Button('说')
           .height(40)

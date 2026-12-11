@@ -3,7 +3,15 @@
     "name": "entry",
     "type": "entry",
     "requestPermissions": [
-      { "name": "ohos.permission.INTERNET" }
+      { "name": "ohos.permission.INTERNET" },
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:mic_reason",
+        "usedScene": {
+          "abilities": [ "EntryAbility" ],
+          "when": "inuse"
+        }
+      }
     ],
     "description": "$string:module_desc",
     "mainElement": "EntryAbility",
