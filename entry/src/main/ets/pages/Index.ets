@@ -5,6 +5,7 @@ import { Device } from '../model/Device';
 import { EnvSnapshot, Rule } from '../model/Rule';
 import { DeviceCard } from '../view/DeviceCard';
 import { DeviceStore } from '../viewmodel/DeviceStore';
+import { RoomSync, SyncResult } from '../viewmodel/RoomSync';
 import { EngineResult, RuleEngine } from '../viewmodel/RuleEngine';
 import { Intent, IntentKind, VoiceParser, VoiceReply, VoiceState } from '../viewmodel/VoiceParser';
 
@@ -28,11 +29,19 @@ struct Index {
   @State envLight: number = CommonConstants.DEFAULT_LIGHT;
   @State hasPerson: boolean = true;
 
+  @State roomUrl: string = CommonConstants.ROOM_URL;
+  @State syncTip: string = '未同步';
+
   private parser: VoiceParser = new VoiceParser();
+  private heartbeat: number = -1;
 
   aboutToAppear(): void {
     this.rules = Rule.seed();
     this.loadAll();
+    // 每 10 秒向虚拟房间推一次心跳，房间据此判断是否在线
+    this.heartbeat = setInterval(() => {
+      this.syncRoom();
+    }, 10000);
   }
 
   async loadAll(): Promise<void> {
@@ -70,6 +79,17 @@ struct Index {
     this.logs = next.slice(0, CommonConstants.MAX_LOGS);
   }
 
+  /** 把当前状态推送到虚拟房间 */
+  async syncRoom(): Promise<void> {
+    const r: SyncResult = await RoomSync.push(this.roomUrl, this.devices, this.snapshot());
+    if (r === SyncResult.OK) {
+      this.syncTip = '已同步 ' + new Date().toTimeString().substring(0, 8);
+    } else if (r === SyncResult.NO_URL) {
+      this.syncTip = '请先填写房间地址';
+    } else {
+      this.syncTip = '同步失败，检查地址或网络';
+    }
+  }
   /** 洛茜听到一句话：先过唤醒逻辑，命中指令再执行 */
   onHear(): void {
     const text: string = this.utterance.trim();
@@ -89,6 +109,7 @@ struct Index {
     this.butlerReply = result.length > 0 ? `${reply.reply}${result}` : reply.reply;
     this.utterance = '';
     this.persist();
+    this.syncRoom();
   }
 
   /** 把意图落到具体设备上 */
@@ -148,6 +169,7 @@ struct Index {
     }
     this.devices = this.devices.slice();
     this.persist();
+    this.syncRoom();
   }
 
   onToggle(index: number, v: boolean): void {
@@ -158,6 +180,7 @@ struct Index {
     this.pushLog(`[手动] ${this.devices[index].name} → ${v ? '开' : '关'}`);
     this.devices = this.devices.slice();
     this.persist();
+    this.syncRoom();
   }
 
   onBrightness(index: number, v: number): void {
@@ -166,6 +189,7 @@ struct Index {
     }
     this.devices[index].brightness = Math.round(v);
     this.devices = this.devices.slice();
+    this.syncRoom();
   }
 
   onTempStep(index: number, delta: number): void {
@@ -176,6 +200,7 @@ struct Index {
     d.temperature = RuleEngine.clamp(d.temperature + delta, 16, 30);
     this.devices = this.devices.slice();
     this.persist();
+    this.syncRoom();
   }
 
   @Builder
@@ -362,6 +387,52 @@ struct Index {
     .alignItems(HorizontalAlign.Start)
   }
 
+  @Builder
+  roomCard() {
+    Column() {
+      Row() {
+        Text('虚拟房间')
+          .fontSize(StyleConstants.FONT_L)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(StyleConstants.TEXT_PRIMARY)
+        Blank()
+        Text(this.syncTip)
+          .fontSize(StyleConstants.FONT_XS)
+          .fontColor(StyleConstants.TEXT_SECONDARY)
+      }
+      .width('100%')
+
+      Row() {
+        TextInput({ text: this.roomUrl })
+          .layoutWeight(1)
+          .height(38)
+          .fontSize(StyleConstants.FONT_XS)
+          .backgroundColor('#F2F4F7')
+          .borderRadius(10)
+          .onChange((v: string) => {
+            this.roomUrl = v;
+          })
+        Button('同步')
+          .height(38)
+          .width(56)
+          .fontSize(StyleConstants.FONT_S)
+          .backgroundColor(StyleConstants.ACCENT_SOFT)
+          .fontColor(StyleConstants.ACCENT)
+          .margin({ left: 8 })
+          .onClick(() => {
+            this.syncRoom();
+          })
+      }
+      .width('100%')
+      .margin({ top: 10 })
+    }
+    .width('100%')
+    .padding(StyleConstants.CARD_PADDING)
+    .backgroundColor(StyleConstants.CARD_BG)
+    .borderRadius(StyleConstants.CARD_RADIUS)
+    .margin({ bottom: StyleConstants.CARD_GAP })
+    .alignItems(HorizontalAlign.Start)
+  }
   build() {
     Column() {
       Row() {
@@ -393,6 +464,7 @@ struct Index {
         Column() {
           this.butlerCard()
           this.envCard()
+          this.roomCard()
 
           Text(`设备（${this.devices.length}）`)
             .fontSize(StyleConstants.FONT_L)

@@ -27,6 +27,9 @@ export class CommonConstants {
   static readonly DEFAULT_HUMIDITY: number = 55;
   static readonly DEFAULT_LIGHT: number = 300;
 
+  /** 虚拟房间地址（可在界面修改） */
+  static readonly ROOM_URL: string = 'https://spiritual-nationally-foot-occasion.trycloudflare.com';
+
   /** 日志 TAG */
   static readonly TAG: string = 'DormLogic';
 }
