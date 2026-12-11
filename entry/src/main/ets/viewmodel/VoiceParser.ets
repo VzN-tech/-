@@ -192,8 +192,9 @@ export class VoiceParser {
     return '';
   }
 
-  /** 取出第一个连续数字，没有返回 -1 */
+  /** 取出第一个数字，支持阿拉伯数字与中文数字（十六 / 二十四 / 百分之三十） */
   static firstNumber(text: string): number {
+    // 1) 阿拉伯数字
     let buf: string = '';
     for (let i = 0; i < text.length; i++) {
       const ch: string = text.charAt(i);
@@ -203,7 +204,58 @@ export class VoiceParser {
         break;
       }
     }
-    return buf.length > 0 ? parseInt(buf, 10) : -1;
+    if (buf.length > 0) {
+      return parseInt(buf, 10);
+    }
+
+    // 2) “百分之X” 只取百分号后面的部分
+    let body: string = text;
+    const pct: number = text.indexOf('百分之');
+    if (pct >= 0) {
+      body = text.substring(pct + 3);
+    }
+
+    // 3) 中文数字
+    const digits: Map<string, number> = new Map<string, number>();
+    digits.set('零', 0);
+    digits.set('一', 1);
+    digits.set('二', 2);
+    digits.set('两', 2);
+    digits.set('三', 3);
+    digits.set('四', 4);
+    digits.set('五', 5);
+    digits.set('六', 6);
+    digits.set('七', 7);
+    digits.set('八', 8);
+    digits.set('九', 9);
+
+    let total: number = -1;
+    let cur: number = -1;
+    for (let i = 0; i < body.length; i++) {
+      const ch: string = body.charAt(i);
+      const d: number | undefined = digits.get(ch);
+      if (d !== undefined) {
+        cur = d;
+        continue;
+      }
+      if (ch === '十' || ch === '百') {
+        const unit: number = ch === '十' ? 10 : 100;
+        if (cur < 0) {
+          cur = 1;
+        }
+        total = (total < 0 ? 0 : total) + cur * unit;
+        cur = -1;
+        continue;
+      }
+      if (cur >= 0) {
+        total = (total < 0 ? 0 : total) + cur;
+        cur = -1;
+      }
+    }
+    if (cur >= 0) {
+      total = (total < 0 ? 0 : total) + cur;
+    }
+    return total;
   }
 
   static hasAny(text: string, words: string[]): boolean {

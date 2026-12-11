@@ -37,6 +37,7 @@ struct Index {
   private parser: VoiceParser = new VoiceParser();
   private heartbeat: number = -1;
   private recognizer: VoiceRecognizer | null = null;
+  private voiceTimer: number = -1;
 
   aboutToAppear(): void {
     this.rules = Rule.seed();
@@ -45,6 +46,10 @@ struct Index {
     this.heartbeat = setInterval(() => {
       this.syncRoom();
     }, 10000);
+    // 每 2 秒从电脑端取一次语音指令
+    this.voiceTimer = setInterval(() => {
+      this.pullVoice();
+    }, 2000);
   }
 
   async loadAll(): Promise<void> {
@@ -102,6 +107,13 @@ struct Index {
     this.onHear();
   }
 
+  /** 轮询电脑端识别出的语音指令并执行 */
+  async pullVoice(): Promise<void> {
+    const text: string = await RoomSync.pullVoice(this.roomUrl);
+    if (text.length > 0) {
+      this.onVoiceText(text);
+    }
+  }
   /** 点一次开始录音，再点一次结束并等结果 */
   async toggleMic(): Promise<void> {
     const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
